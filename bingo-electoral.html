@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bingo Electoral · Capacitación</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16140F;--bone:#F0EDEA;--stone:#524D42;--line:#DBD1C7;--terra:#A8754A;--white:#FFFFFF}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bone);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+h1{font-family:'Fraunces',serif;font-weight:500;letter-spacing:-0.01em;line-height:1.1}
+header{padding:28px 32px;text-align:center;border-bottom:1px solid var(--line);background:rgba(242,238,227,.92)}
+header img{height:84px;width:auto}
+main{flex:1;max-width:1100px;width:100%;margin:0 auto;padding:48px 24px 72px;text-align:center}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--terra)}
+h1{font-size:clamp(32px,5vw,52px);margin:14px 0 14px}
+p.sub{font-size:17px;color:var(--stone);max-width:560px;margin:0 auto 32px}
+form{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+input{font:inherit;font-size:16px;padding:14px 20px;border-radius:100px;border:1.5px solid var(--ink);background:var(--white);color:var(--ink);min-width:260px}
+button{font:inherit;font-size:14px;font-weight:600;padding:14px 28px;border-radius:100px;border:none;background:var(--ink);color:var(--bone);cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#msg{min-height:24px;margin-top:18px;font-size:15px;color:var(--stone)}
+#msg.err{color:#9B2C1F}
+video{width:100%;max-width:1000px;border-radius:14px;background:#000;box-shadow:0 20px 40px rgba(22,20,15,.18);margin-top:8px}
+#visor{display:none}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt="Baldemar Maza León · Consultoría &amp; Inteligencia Electoral"></header>
+<main>
+  <div class="eyebrow">Acceso privado</div>
+  <h1>Bingo Electoral · Capacitación</h1>
+  <div id="entrada">
+    <p class="sub">Este video es solo para quien recibió el enlace y la clave.</p>
+    <form id="f" autocomplete="off">
+      <input id="c" type="password" placeholder="Clave de acceso" aria-label="Clave de acceso" autocomplete="off" required>
+      <button id="b" type="submit">Ver video</button>
+    </form>
+  </div>
+  <div id="msg" role="status"></div>
+  <div id="visor"><video id="v" controls playsinline controlsList="nodownload"></video></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  const clave = $('c').value; if (!clave) return;
+  $('b').disabled = true; $('msg').className = ''; $('msg').textContent = 'Abriendo… puede tardar unos segundos.';
+  try {
+    const r = await fetch('bingo-video.enc', { cache: 'no-store' });
+    if (!r.ok) throw new Error('red');
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const salt = buf.slice(0, 16), iv = buf.slice(16, 28), ct = buf.slice(28);
+    const mat = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, mat, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    let plano;
+    try { plano = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('bingo') }, key, ct); }
+    catch (_) { $('msg').className = 'err'; $('msg').textContent = 'Clave incorrecta.'; $('b').disabled = false; return; }
+    $('v').src = URL.createObjectURL(new Blob([plano], { type: 'video/mp4' }));
+    $('entrada').style.display = 'none'; $('msg').textContent = ''; $('visor').style.display = 'block';
+    $('c').value = '';
+  } catch (_) { $('msg').className = 'err'; $('msg').textContent = 'No se pudo abrir. Intenta más tarde.'; $('b').disabled = false; }
+});
+</script>
+</body>
+</html>
